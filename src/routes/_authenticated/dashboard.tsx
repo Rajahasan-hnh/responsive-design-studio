@@ -21,7 +21,6 @@ import { ChartGate, EmptyState, PageHeader, SectionCard, StatCard } from "@/comp
 import { SeeAllLink, TransactionList } from "@/components/transactions/transaction-list";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
 import { useTransactionActions } from "@/components/transactions/use-transaction-actions";
-import type { Transaction } from "@/lib/types";
 import {
   balanceOf,
   budgetRows,
