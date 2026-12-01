@@ -118,7 +118,8 @@ export const updateTransaction = createServerFn({ method: "POST" })
     }) => input,
   )
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase
+    if (!(data.amount > 0)) throw new Error("Amount must be positive");
+    const { data: rows, error } = await context.supabase
       .from("transactions")
       .update({
         type: data.type,
@@ -127,8 +128,11 @@ export const updateTransaction = createServerFn({ method: "POST" })
         occurred_on: data.occurred_on,
         note: data.note?.trim() || null,
       })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!rows || rows.length === 0) throw new Error("Transaction not found");
     return { ok: true };
   });
 
@@ -136,8 +140,14 @@ export const deleteTransaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string }) => input)
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("transactions").delete().eq("id", data.id);
+    const { data: rows, error } = await context.supabase
+      .from("transactions")
+      .delete()
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .select("id");
     if (error) throw new Error(error.message);
+    if (!rows || rows.length === 0) throw new Error("Transaction not found");
     return { ok: true };
   });
 

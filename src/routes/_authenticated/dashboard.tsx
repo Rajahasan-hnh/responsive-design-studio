@@ -20,6 +20,8 @@ import { CountUp } from "@/components/count-up";
 import { ChartGate, EmptyState, PageHeader, SectionCard, StatCard } from "@/components/page";
 import { SeeAllLink, TransactionList } from "@/components/transactions/transaction-list";
 import { TransactionDialog } from "@/components/transactions/transaction-dialog";
+import { useTransactionActions } from "@/components/transactions/use-transaction-actions";
+import type { Transaction } from "@/lib/types";
 import {
   balanceOf,
   budgetRows,
@@ -62,6 +64,8 @@ function DashboardPage() {
   const hydrated = useHydrated();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogType, setDialogType] = useState<"income" | "expense">("expense");
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const { remove: removeTx, duplicate } = useTransactionActions();
 
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: () => getProfile() });
   const { data: transactions = [], isLoading } = useQuery({
@@ -279,8 +283,12 @@ function DashboardPage() {
             <TransactionList
               transactions={recent}
               categories={categories}
-              onEdit={() => undefined}
-              onDelete={() => undefined}
+              onEdit={(t) => {
+                setEditing(t);
+                setDialogOpen(true);
+              }}
+              onDelete={removeTx}
+              onDuplicate={duplicate}
               emptyState={
                 <EmptyState
                   icon={<Wallet className="h-5 w-5" />}
@@ -305,6 +313,7 @@ function DashboardPage() {
             <button
               onClick={() => {
                 setDialogType("expense");
+                setEditing(null);
                 setDialogOpen(true);
               }}
               className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-background p-4 text-left transition-all hover:border-expense/40 hover:shadow-soft active:scale-[0.98]"
@@ -320,6 +329,7 @@ function DashboardPage() {
             <button
               onClick={() => {
                 setDialogType("income");
+                setEditing(null);
                 setDialogOpen(true);
               }}
               className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-background p-4 text-left transition-all hover:border-income/40 hover:shadow-soft active:scale-[0.98]"
@@ -360,7 +370,15 @@ function DashboardPage() {
         </SectionCard>
       </div>
 
-      <TransactionDialog open={dialogOpen} onOpenChange={setDialogOpen} defaultType={dialogType} />
+      <TransactionDialog
+        open={dialogOpen}
+        onOpenChange={(o) => {
+          setDialogOpen(o);
+          if (!o) setEditing(null);
+        }}
+        defaultType={dialogType}
+        initial={editing}
+      />
     </div>
   );
 }
