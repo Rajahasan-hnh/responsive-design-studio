@@ -23,6 +23,7 @@ export type Database = {
           monthly_limit: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category_id: string
           created_at?: string
@@ -65,6 +66,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           color?: string
           created_at?: string
@@ -99,6 +101,7 @@ export type Database = {
           id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -125,6 +128,7 @@ export type Database = {
           target_amount: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           icon?: string
@@ -164,6 +168,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           category_id?: string | null
