@@ -15,6 +15,13 @@
       "when": 1794019290641,
       "tag": "0001_user_id_defaults",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796277663644,
+      "tag": "0002_harden_private_finance_access",
+      "breakpoints": true
     }
   ]
 }

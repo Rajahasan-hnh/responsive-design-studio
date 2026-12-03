@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SocialSignIn } from "@/components/auth/social-sign-in";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -36,15 +37,21 @@ function SignInPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-    if (error) {
-      toast.error(friendlyAuthError(error.message));
-      return;
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) {
+        toast.error(friendlyAuthError(error.message));
+        return;
+      }
+      sessionStorage.removeItem("paisaflow-welcomed");
+      await navigate({ to: "/dashboard" });
+    } catch {
+      toast.error("Sign-in could not finish. Please try again.");
+    } finally {
+      setLoading(false);
     }
-    try { sessionStorage.removeItem("paisaflow-welcomed"); } catch {}
-    navigate({ to: "/dashboard" });
   }
 
   return (
@@ -94,6 +101,7 @@ function SignInPage() {
           {loading ? "Signing in…" : "Sign In"}
         </Button>
       </form>
+      <SocialSignIn />
     </AuthLayout>
   );
 }

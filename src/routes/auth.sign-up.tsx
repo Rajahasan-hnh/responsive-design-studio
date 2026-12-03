@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SocialSignIn } from "@/components/auth/social-sign-in";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -57,21 +58,27 @@ function SignUpPage() {
       toast.error(problem);
       return;
     }
+    if (loading) return;
     setLoading(true);
+    try {
     const { error } = await supabase.auth.signUp({
-      email,
+      email: email.trim(),
       password,
       options: {
         data: { full_name: fullName.trim() },
         emailRedirectTo: window.location.origin,
       },
     });
-    setLoading(false);
     if (error) {
       toast.error(friendlyAuthError(error.message));
       return;
     }
-    setSent(email);
+    setSent(email.trim());
+    } catch {
+      toast.error("Account creation could not finish. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   if (sent) {
@@ -152,6 +159,7 @@ function SignUpPage() {
           {loading ? "Creating account…" : "Create Account"}
         </Button>
       </form>
+      <SocialSignIn />
     </AuthLayout>
   );
 }

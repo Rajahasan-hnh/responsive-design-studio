@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
   return (
@@ -131,6 +132,31 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+
+  useEffect(() => {
+    let identity: string | null | undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") {
+        identity = session?.user.id ?? null;
+        return;
+      }
+      if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
+      const next = session?.user.id ?? null;
+      const changed = identity !== next;
+      identity = next;
+      void (async () => {
+        if (changed || event === "SIGNED_OUT") {
+          await queryClient.cancelQueries();
+          queryClient.clear();
+          if (event !== "SIGNED_OUT") sessionStorage.removeItem("paisaflow-welcomed");
+        }
+        if (event === "USER_UPDATED") await queryClient.invalidateQueries();
+        await router.invalidate();
+      })();
+    });
+    return () => subscription.unsubscribe();
+  }, [queryClient, router]);
 
   return (
     <QueryClientProvider client={queryClient}>

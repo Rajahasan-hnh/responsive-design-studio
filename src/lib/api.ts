@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Budget, Category, Profile, SavingsGoal, Transaction, TxType } from "@/lib/types";
+import type { Budget, Category, Profile, SavingsGoal, Transaction } from "@/lib/types";
+
+import { profileSchema, categorySchema, transactionSchema, updateTransactionSchema, transactionFilterSchema, budgetSchema, goalSchema, contributionSchema, idSchema, dateSchema } from "./validation";
 
 /**
  * PaisaFlow server data layer.
@@ -22,7 +24,7 @@ export const getProfile = createServerFn({ method: "GET" })
 
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { full_name: string }) => input)
+  .inputValidator((input) => profileSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("profiles")
@@ -34,17 +36,12 @@ export const updateProfile = createServerFn({ method: "POST" })
 
 export const listTransactions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (
-      input:
-        | { from?: string; to?: string; type?: TxType; limit?: number }
-        | undefined,
-    ) => input ?? {},
-  )
+  .inputValidator((input) => transactionFilterSchema.parse(input ?? {}))
   .handler(async ({ data, context }): Promise<Transaction[]> => {
     let query = context.supabase
       .from("transactions")
       .select("id, type, amount, category_id, occurred_on, note")
+      .eq("user_id", context.userId)
       .order("occurred_on", { ascending: false })
       .limit(data.limit ?? 1000);
     if (data.type) query = query.eq("type", data.type);
@@ -61,6 +58,7 @@ export const listCategories = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("categories")
       .select("id, name, kind, color")
+      .eq("user_id", context.userId)
       .order("kind", { ascending: true })
       .order("name", { ascending: true });
     if (error) throw new Error(error.message);
@@ -69,7 +67,7 @@ export const listCategories = createServerFn({ method: "GET" })
 
 export const addCategory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { name: string; kind: TxType; color?: string }) => input)
+  .inputValidator((input) => categorySchema.parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("categories").insert({
       user_id: context.userId,
@@ -83,15 +81,7 @@ export const addCategory = createServerFn({ method: "POST" })
 
 export const addTransaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: {
-      type: TxType;
-      amount: number;
-      category_id: string | null;
-      occurred_on: string;
-      note?: string | null;
-    }) => input,
-  )
+  .inputValidator((input) => transactionSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("transactions").insert({
       user_id: context.userId,
@@ -107,16 +97,7 @@ export const addTransaction = createServerFn({ method: "POST" })
 
 export const updateTransaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: {
-      id: string;
-      type: TxType;
-      amount: number;
-      category_id: string | null;
-      occurred_on: string;
-      note?: string | null;
-    }) => input,
-  )
+  .inputValidator((input) => updateTransactionSchema.parse(input))
   .handler(async ({ data, context }) => {
     if (!(data.amount > 0)) throw new Error("Amount must be positive");
     const { data: rows, error } = await context.supabase
@@ -138,7 +119,7 @@ export const updateTransaction = createServerFn({ method: "POST" })
 
 export const deleteTransaction = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => input)
+  .inputValidator((input) => idSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("transactions")
@@ -153,11 +134,12 @@ export const deleteTransaction = createServerFn({ method: "POST" })
 
 export const listBudgets = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { month: string } | undefined) => input ?? { month: "" })
+  .inputValidator((input: { month: string } | undefined) => input ? { month: dateSchema.parse(input.month) } : { month: "" })
   .handler(async ({ data, context }): Promise<Budget[]> => {
     let query = context.supabase
       .from("budgets")
       .select("id, category_id, monthly_limit, month")
+      .eq("user_id", context.userId)
       .order("created_at", { ascending: true });
     if (data.month) query = query.eq("month", data.month);
     const { data: rows, error } = await query;
@@ -167,9 +149,7 @@ export const listBudgets = createServerFn({ method: "GET" })
 
 export const upsertBudget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (input: { category_id: string; monthly_limit: number; month: string }) => input,
-  )
+  .inputValidator((input) => budgetSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("budgets").upsert(
       {
@@ -186,10 +166,11 @@ export const upsertBudget = createServerFn({ method: "POST" })
 
 export const deleteBudget = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => input)
+  .inputValidator((input) => idSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("budgets").delete().eq("id", data.id);
+    const { data: rows, error } = await context.supabase.from("budgets").delete().eq("id", data.id).eq("user_id", context.userId).select("id");
     if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("Budget not found");
     return { ok: true };
   });
 
@@ -199,6 +180,7 @@ export const listGoals = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("savings_goals")
       .select("id, name, target_amount, saved_amount, icon")
+      .eq("user_id", context.userId)
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
     return (data ?? []) as unknown as SavingsGoal[];
@@ -206,7 +188,7 @@ export const listGoals = createServerFn({ method: "GET" })
 
 export const addGoal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { name: string; target_amount: number; icon?: string }) => input)
+  .inputValidator((input) => goalSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase.from("savings_goals").insert({
       user_id: context.userId,
@@ -220,11 +202,12 @@ export const addGoal = createServerFn({ method: "POST" })
 
 export const contributeGoal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string; amount: number }) => input)
+  .inputValidator((input) => contributionSchema.parse(input))
   .handler(async ({ data, context }) => {
     const { data: row, error } = await context.supabase
       .from("savings_goals")
       .select("saved_amount")
+      .eq("user_id", context.userId)
       .eq("id", data.id)
       .single();
     if (error) throw new Error(error.message);
@@ -232,16 +215,18 @@ export const contributeGoal = createServerFn({ method: "POST" })
     const { error: upErr } = await context.supabase
       .from("savings_goals")
       .update({ saved_amount: saved })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
     if (upErr) throw new Error(upErr.message);
     return { ok: true };
   });
 
 export const deleteGoal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { id: string }) => input)
+  .inputValidator((input) => idSchema.parse(input))
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.from("savings_goals").delete().eq("id", data.id);
+    const { data: rows, error } = await context.supabase.from("savings_goals").delete().eq("id", data.id).eq("user_id", context.userId).select("id");
     if (error) throw new Error(error.message);
+    if (!rows?.length) throw new Error("Savings goal not found");
     return { ok: true };
   });

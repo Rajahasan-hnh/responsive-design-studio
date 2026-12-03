@@ -47,6 +47,9 @@
 }
 
 :root {
+  --google-background: #ffffff;
+  --google-border: #747775;
+  --google-foreground: #1f1f1f;
   --radius: 0.75rem;
 
   --background: oklch(0.988 0.004 95);
@@ -70,6 +73,12 @@
   --border: oklch(0.922 0.006 95);
   --input: oklch(0.93 0.006 95);
   --ring: oklch(0.55 0.07 262);
+}
+
+.google-sign-in {
+  background: var(--google-background);
+  border-color: var(--google-border);
+  color: var(--google-foreground);
 }
 
 @layer base {
