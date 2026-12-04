@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { SocialSignIn } from "@/components/auth/social-sign-in";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,7 @@ export const Route = createFileRoute("/auth")({
 
 function SignInPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -53,6 +54,8 @@ function SignInPage() {
       setLoading(false);
     }
   }
+
+  if (location.pathname !== "/auth") return <Outlet />;
 
   return (
     <AuthLayout
@@ -102,6 +105,7 @@ function SignInPage() {
         </Button>
       </form>
       <SocialSignIn />
+      <Outlet />
     </AuthLayout>
   );
 }

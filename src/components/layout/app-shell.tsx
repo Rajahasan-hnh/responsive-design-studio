@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -119,6 +119,15 @@ export function AppShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
 
+        <Button
+          variant="ghost"
+          onClick={() => setProfileOpen(true)}
+          className="mt-4 justify-start gap-3 px-3"
+        >
+          <User className="h-4 w-4 shrink-0" />
+          Profile
+        </Button>
+
         <button
           onClick={handleSignOut}
           className="mt-6 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
@@ -155,7 +164,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       {/* Page content */}
-      <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 sm:px-6 sm:pt-7 lg:pb-12 lg:pl-8 lg:pt-10 xl:px-8">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-32 pt-5 sm:px-6 sm:pt-7 lg:ml-64 lg:mr-0 lg:w-[calc(100%-16rem)] lg:max-w-none lg:pb-12 lg:pl-8 lg:pt-10 xl:px-8">
         {children}
       </main>
 
@@ -272,14 +281,16 @@ function ProfileSheet({
   const { data: profile } = useQuery({ queryKey: ["profile"], queryFn: () => getProfile() });
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [loaded, setLoaded] = useState(false);
-
-  if (open && !loaded) {
-    setLoaded(true);
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
     setName(profile?.full_name ?? "");
-    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
-  }
-  if (!open && loaded) setLoaded(false);
+    setEmail("");
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active) setEmail(data.user?.email ?? "");
+    }).catch(() => { if (active) setEmail(""); });
+    return () => { active = false; };
+  }, [open, profile?.id, profile?.full_name]);
 
   const save = useMutation({
     mutationFn: async () => {
